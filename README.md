@@ -23,7 +23,7 @@ graph — only apps that opt into tree-sitter highlighting depend on
 ## Requirements
 
 - Swift 6.3+ (Swift 6 language mode, strict concurrency)
-- macOS 26.0+, iOS 26.0+ (mirrors CodeEditorKit)
+- macOS 15.0+ (mirrors CodeEditorKit, which declares no iOS)
 
 ## CI status
 
@@ -42,7 +42,7 @@ Add to your `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/ajmcclary/CodeEditorTreeSitter.git", .upToNextMinor(from: "0.2.2"))
+    .package(url: "https://github.com/ajmcclary/CodeEditorTreeSitter.git", .upToNextMinor(from: "0.2.3"))
 ]
 ```
 
@@ -53,17 +53,19 @@ package depending on it inherits these resolution rules):
 // CodeEditorKit: by version. 0.1.0-beta.15 is a prerelease identifier, so
 // the lower bound names it explicitly (SwiftPM only resolves prerelease tags
 // when the requirement's lower bound is itself a prerelease). beta.15 is the
-// first tag with HighlightProviderDeclined. Tags before beta.6 are
-// CodeEditorPlugin, i.e. a different SwiftPM identity.
-.package(url: "https://github.com/ajmcclary/CodeEditorKit.git", .upToNextMinor(from: "0.1.0-beta.15")),
+// first tag with HighlightProviderDeclined; beta.19 is the first with the
+// macOS 15 floor. Tags before beta.6 are CodeEditorPlugin, i.e. a different
+// SwiftPM identity.
+.package(url: "https://github.com/ajmcclary/CodeEditorKit.git", .upToNextMinor(from: "0.1.0-beta.19")),
 
 // TreeSitterKit: normal semver since 0.2.0 (grammars are vendored at
 // documented revisions, so the package has no revision-pinned deps). 0.3.1
-// is the first tag that evaluates highlight-query predicates.
-.package(url: "https://github.com/ajmcclary/TreeSitterKit.git", .upToNextMinor(from: "0.3.1")),
+// is the first tag that evaluates highlight-query predicates; 0.3.3 is the
+// first with a macOS floor at or below this package's.
+.package(url: "https://github.com/ajmcclary/TreeSitterKit.git", .upToNextMinor(from: "0.3.3")),
 
-// LanguageKit: ordinary semver.
-.package(url: "https://github.com/ajmcclary/LanguageKit.git", .upToNextMinor(from: "0.2.0"))
+// LanguageKit: ordinary semver. 0.2.1 is the first with a macOS 14 floor.
+.package(url: "https://github.com/ajmcclary/LanguageKit.git", .upToNextMinor(from: "0.2.1"))
 ```
 
 ## Usage

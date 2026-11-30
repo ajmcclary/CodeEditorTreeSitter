@@ -5,6 +5,21 @@ All notable changes to CodeEditorTreeSitter are documented in this file.
 The `0.1.0` entry below deliberately keeps the name `CodeEditorPlugin` — that is
 what the dependency was called when `0.1.0` shipped.
 
+## [0.2.3] - 2026-11-30
+
+### Changed
+
+- **Platform floor lowered from macOS 27 to macOS 15**, mirroring
+  CodeEditorKit `0.1.0-beta.19`. No source change. iOS is still not declared.
+- Requires CodeEditorKit `.upToNextMinor(from: "0.1.0-beta.19")` (was
+  `0.1.0-beta.15`), TreeSitterKit `.upToNextMinor(from: "0.3.3")` (was
+  `0.3.1`) and LanguageKit `.upToNextMinor(from: "0.2.1")` (was `0.2.0`): the
+  first release of each with a floor at or below macOS 15. SwiftPM rejects a
+  dependency whose floor is above the consumer's, so the earlier releases can
+  no longer be resolved.
+- Through CodeEditorKit `0.1.0-beta.19` a graph now also needs DesignKit
+  `3.0.2`, ProcessKit `0.1.0-beta.8` and WorkspaceKit `0.1.0-beta.17` or later.
+
 ## [0.2.2] - 2026-11-17
 
 ### Fixed
