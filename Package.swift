@@ -44,7 +44,24 @@
 /// Everything is consumed by URL — no `.package(path:)` — so the package
 /// builds standalone from a fresh clone.
 
+import Foundation
 import PackageDescription
+
+/// A first-party dependency. Beside a checkout of the dependency (both packages
+/// checked out as git submodules of one repository, in one directory) this is
+/// that checkout, so a build that also names it by path sees one location for
+/// the package. Anywhere else (a clone of this repository alone, or this
+/// package resolved by URL) it is the published release. Set
+/// `KIT_DEPENDENCIES=url` to get the release in either case.
+func firstParty(_ directory: String, _ release: Package.Dependency) -> Package.Dependency {
+    let here = Context.packageDirectory
+    let files = FileManager.default
+    guard ProcessInfo.processInfo.environment["KIT_DEPENDENCIES"] != "url",
+          files.fileExists(atPath: "\(here)/../../.gitmodules"),
+          files.fileExists(atPath: "\(here)/../\(directory)/Package.swift")
+    else { return release }
+    return .package(path: "../\(directory)")
+}
 
 let swiftSettings: [SwiftSetting] = [
     .swiftLanguageMode(.v6),
@@ -75,9 +92,18 @@ let package = Package(
         // version-pinned (the swift-snapshot-testing fork was replaced by an
         // upstream version pin), so SwiftPM resolves it by a stable-version
         // requirement.
-        .package(url: "https://github.com/ajmcclary/CodeEditorKit.git", .upToNextMinor(from: "0.1.0-beta.19")),
-        .package(url: "https://github.com/ajmcclary/TreeSitterKit.git", .upToNextMinor(from: "0.3.3")),
-        .package(url: "https://github.com/ajmcclary/LanguageKit.git", .upToNextMinor(from: "0.2.1"))
+        firstParty(
+            "CodeEditorKit",
+            .package(url: "https://github.com/ajmcclary/CodeEditorKit.git", .upToNextMinor(from: "0.1.0-beta.19"))
+        ),
+        firstParty(
+            "TreeSitterKit",
+            .package(url: "https://github.com/ajmcclary/TreeSitterKit.git", .upToNextMinor(from: "0.3.3"))
+        ),
+        firstParty(
+            "LanguageKit",
+            .package(url: "https://github.com/ajmcclary/LanguageKit.git", .upToNextMinor(from: "0.2.1"))
+        )
     ],
     targets: [
         .target(
