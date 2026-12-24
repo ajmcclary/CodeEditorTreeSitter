@@ -8,8 +8,13 @@ public enum TreeSitterHighlightProviderError: Error, Hashable, Sendable, Localiz
     /// query). Thrown from the provider initializers so an unsupported
     /// language fails fast at construction rather than silently producing no
     /// highlights at query time.
+    ///
+    /// The associated value is the language that was requested. Handle this
+    /// by leaving the editor on its built-in highlighter; retrying with the
+    /// same parser cannot succeed.
     case unsupportedLanguage(LanguageID)
 
+    /// An English description naming the language, for logs and diagnostics.
     public var errorDescription: String? {
         switch self {
         case .unsupportedLanguage(let language):

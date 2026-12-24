@@ -78,24 +78,39 @@ import LanguageKit
 // Build a provider for a language backed by the standard grammar set.
 let provider = try TreeSitterHighlightProvider.standard(languageID: .swift)
 
-// The editor drives the HighlightRangeProviding pull loop:
-let document = HighlightDocumentSnapshot(text: sourceText, languageID: "swift")
-await provider.prepare(for: document)
-
+let document = HighlightDocumentSnapshot(
+    text: "let wave = \"👋🏽\"\nfunc greet() {}",
+    languageID: "swift"
+)
 let tokens = try await provider.highlights(
     in: HighlightRange(location: 0, length: document.utf16Length),
     of: document
 )
-// -> [HighlightToken(range:, tokenType: "keyword" | "string" | ..., text:)]
 
-// After an edit, ask which regions went stale:
-let invalidation = await provider.invalidate(for: edit, in: newDocument)
+let keyword = tokens.first { $0.text == "func" }
+// keyword?.tokenType == "keyword" (the query captures it as `keyword.function`)
+// keyword?.range == HighlightRange(location: 18, length: 4)
+
+// The capture-name mapping is also available on its own:
+HighlightCaptureMapping.tokenType(forCapture: "function.builtin") // "function"
+HighlightCaptureMapping.tokenType(forCapture: "vendor.widget")    // "identifier" (fallback)
+HighlightCaptureMapping.tokenType(forCapture: "spell")            // nil (no token)
 ```
+
+Ranges count UTF-16 code units from the start of the document, like `NSRange`.
+`👋🏽` is one `Character` but four UTF-16 units, so `func` starts at 18, not 15.
+Tokens can overlap, and one span can carry several token types.
+
+An editor drives the same provider in a pull loop: `prepare(for:)` once per
+document, `highlights(in:of:)` per visible range, and `invalidate(for:in:)`
+after each edit.
 
 The 14 supported languages are TreeSitterKit's standard set: `swift`, `python`,
 `javascript`, `typescript`, `tsx`, `c`, `cpp`, `csharp`, `go`, `java`, `rust`,
 `dart`, `php`, `ruby`. Constructing a provider for any other language throws
-`TreeSitterHighlightProviderError.unsupportedLanguage`.
+`TreeSitterHighlightProviderError.unsupportedLanguage`. The provider parses
+every document as the language it was built for and does not check the
+snapshot's `languageID`.
 
 To back a provider with a custom parser (custom input-size limits or a subset
 of languages), use `init(languageID:parser:)` with your own
@@ -137,7 +152,8 @@ config.display.useRangeStoreHighlighting = true
 `HighlightToken.tokenType` is a raw string. The provider emits the raw values of
 CodeEditorKit's internal `TokenType` enum, so the editor's highlight bridge
 (`TokenType(rawValue:) ?? .identifier`) styles the tokens directly. The mapping
-(`HighlightCaptureMapping.tokenType(forCapture:)`) is total:
+(`HighlightCaptureMapping.tokenType(forCapture:)`) is total. It tries the full
+capture name first, then the segment before the first `.`, then the fallback:
 
 | Tree-sitter capture (base or full)                          | Token type    |
 |-------------------------------------------------------------|---------------|
