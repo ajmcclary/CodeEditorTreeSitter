@@ -14,6 +14,18 @@ import TreeSitterStandardLanguages
 /// so it can back the editor's highlight seam without any dependency on the
 /// editor surface.
 ///
+/// Create one with ``standard(languageID:limits:)`` for TreeSitterKit's
+/// bundled languages, or with ``init(languageID:parser:)`` to supply the
+/// parser yourself.
+///
+/// ## Coordinates
+///
+/// Every range this type accepts or returns counts UTF-16 code units from the
+/// start of the document text, the unit `NSString`, `NSRange` and the editor
+/// use. It is not a `Character`, Unicode scalar or UTF-8 byte offset:
+/// `"👋🏽"` is one `Character` but advances later tokens by 4. Convert with
+/// ``CodeEditorHighlightingCore/HighlightRange/nsRange``.
+///
 /// ## Concurrency
 ///
 /// `SyntaxParser` is an `actor`, and `HighlightRangeProviding` is fully `async`,
@@ -30,8 +42,8 @@ import TreeSitterStandardLanguages
 /// would be wasteful, so the provider memoizes full token lists keyed by the
 /// document's exact text: the first query for a given document text parses and
 /// caches; subsequent queries (other visible ranges of the same text) filter
-/// the cached list. The cache is a small least-recently-used set of
-/// ``tokenCacheCapacity`` texts, because a host typically shares one provider
+/// the cached list. The cache is a small, bounded least-recently-used set of
+/// texts, because a host typically shares one provider
 /// across every open document of a language and those documents must not
 /// evict each other. An edited document's old text is never looked up again
 /// and ages out.
@@ -73,6 +85,11 @@ import TreeSitterStandardLanguages
 public actor TreeSitterHighlightProvider: HighlightRangeProviding {
     /// The language this provider highlights. Fixed at construction; the
     /// provider is (re)created by the editor whenever the language changes.
+    ///
+    /// Every document is parsed as this language;
+    /// ``CodeEditorHighlightingCore/HighlightDocumentSnapshot/languageID`` is
+    /// not consulted, so the caller routes each document to a provider for
+    /// its language.
     public let languageID: LanguageID
 
     private let parser: SyntaxParser
@@ -115,6 +132,11 @@ public actor TreeSitterHighlightProvider: HighlightRangeProviding {
     // MARK: - Initialization
 
     /// Creates a provider backed by an existing parser.
+    ///
+    /// Use this to share one parser between providers for different
+    /// languages; the parser is an actor, so their parses then run one at a
+    /// time. The provider keeps a strong reference to `parser` and applies its
+    /// ``TreeSitterCore/SyntaxParser/limits``.
     ///
     /// - Parameters:
     ///   - languageID: The language to highlight. Must be highlight-supported
@@ -177,6 +199,10 @@ public actor TreeSitterHighlightProvider: HighlightRangeProviding {
     /// Creates a provider backed by a parser preloaded with TreeSitterKit's
     /// standard language registrations.
     ///
+    /// Each call builds a new parser and reads the bundled query files. The
+    /// language's highlight query is compiled on the first parse, so a compile
+    /// failure surfaces from ``highlights(in:of:)``, not here.
+    ///
     /// - Parameters:
     ///   - languageID: The language to highlight. Must be one of the standard
     ///     tree-sitter languages (`swift`, `python`, `javascript`,
@@ -231,6 +257,19 @@ public actor TreeSitterHighlightProvider: HighlightRangeProviding {
     /// returned whole, so the editor colors the entire token even when only
     /// part of it is visible.
     ///
+    /// ``CodeEditorHighlightingCore/HighlightToken/tokenType`` is a
+    /// ``HighlightCaptureMapping`` value. Tokens can overlap, and one span can
+    /// carry several tokens with different types when the language's query
+    /// captures it more than once. Text the query does not capture has no
+    /// token.
+    ///
+    /// - Parameters:
+    ///   - range: The UTF-16 range to query, in `document`'s coordinates.
+    ///   - document: The complete text, not an excerpt: it is parsed whole.
+    /// - Returns: The intersecting tokens. An empty array means there is
+    ///   nothing to highlight. The parser also reports no captures, rather
+    ///   than an error, when a grammar is unavailable or a language registered
+    ///   to tolerate a broken highlight query has one.
     /// - Throws: rethrows ``TreeSitterCore/SyntaxParserError`` from the parser
     ///   (e.g. a non-tolerated highlight-query compile failure);
     ///   `CancellationError` when the request was cancelled or its text

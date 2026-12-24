@@ -115,6 +115,32 @@ import TreeSitterTestSupport
         }
     }
 
+    /// The mapping applied to captures on the way out of the provider: an
+    /// unknown name still yields a token, a dropped name yields none, and a
+    /// span captured twice keeps both tokens.
+    @Test func capturesBecomeTokensThroughTheMapping() async throws {
+        let captures = [
+            SyntaxCapture(name: "keyword.function", range: NSRange(location: 0, length: 4)),
+            SyntaxCapture(name: "vendor.widget", range: NSRange(location: 5, length: 5)),
+            SyntaxCapture(name: "function.method", range: NSRange(location: 5, length: 5)),
+            SyntaxCapture(name: "none", range: NSRange(location: 10, length: 2)),
+            SyntaxCapture(name: "spell", range: NSRange(location: 13, length: 2))
+        ]
+        let provider = try TreeSitterHighlightProvider(
+            languageID: .swift,
+            parser: try SyntaxParser.standard(),
+            captureSource: { _ in captures }
+        )
+        let document = HighlightDocumentSnapshot(text: "func greet() {}", languageID: "swift")
+        let tokens = try await provider.highlights(in: fullRange(document), of: document)
+
+        #expect(tokens == [
+            HighlightToken(range: HighlightRange(location: 0, length: 4), tokenType: "keyword", text: "func"),
+            HighlightToken(range: HighlightRange(location: 5, length: 5), tokenType: "identifier", text: "greet"),
+            HighlightToken(range: HighlightRange(location: 5, length: 5), tokenType: "function", text: "greet")
+        ])
+    }
+
     // MARK: - Range filtering
 
     @Test func highlightsOnlyReturnsTokensIntersectingQueryRange() async throws {
